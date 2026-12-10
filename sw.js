@@ -5,21 +5,43 @@
 // Новый файл (скрипт, картинку) добавляйте в FILES; записи слов и фраз берутся из lessons.js сами.
 // Имена кэшей начинаются с «efs-»: удаляем только свои старые кэши, чужие (VocabMaster на том же сайте) не трогаем.
 const CACHE_PREFIX = 'efs-';
-const CACHE_VERSION = CACHE_PREFIX + '5';
+const CACHE_VERSION = CACHE_PREFIX + '6';
 
-importScripts('lessons.js');
-const AUDIO_FILES = [];
-LESSONS.forEach(l => [...l.words, ...(l.phrases || [])].forEach(w => AUDIO_FILES.push('./audio/words/' + audioName(w.en) + '.mp3')));
+// записи и рисунки берём из уроков и диалогов — список не нужно вести руками
+importScripts('lessons.js', 'dialogs.js');
+const texts = [], pics = ['🌟'];
+LESSONS.forEach(l => {
+    [...l.words, ...(l.phrases || [])].forEach(w => { texts.push(w.en); if (w.pic) pics.push(w.pic); });
+    const d = DIALOGS[l.id];
+    if (d) {
+        pics.push(d.pic);
+        d.turns.forEach(t => { texts.push(t.en); t.answers.forEach(a => texts.push(a.en)); });
+    }
+});
+function twemojiName(e) {   // как в app.js
+    const cps = [...e].map(c => c.codePointAt(0));
+    const zwj = cps.includes(0x200d);
+    return cps.filter(c => zwj || c !== 0xfe0f).map(c => c.toString(16)).join('-');
+}
+const MEDIA = [...new Set([
+    ...texts.map(t => './audio/words/' + audioName(t) + '.mp3'),
+    ...pics.map(p => './assets/pics/' + twemojiName(p) + '.svg')
+])];
 
 const FILES = [
     './',
     './index.html',
     './style.css',
     './lessons.js',
+    './dialogs.js',
     './app.js',
     './manifest.json',
-    './icons/icon.svg'
-].concat(AUDIO_FILES);
+    './icons/icon.svg',
+    './icons/icon-192.png',
+    './icons/icon-512.png',
+    './icons/icon-maskable-512.png',
+    './icons/apple-touch-icon.png'
+].concat(MEDIA);
 
 self.addEventListener('install', (event) => {
     event.waitUntil(

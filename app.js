@@ -2,7 +2,7 @@
 // Один главный экран с кнопкой «Заниматься»: приложение само решает, что повторить и что дать нового.
 // Занятие — шаги с кнопками «Назад» / «Дальше» (без свайпов и таймеров):
 //   повторение старого → вступление → карточки новых слов → «услышал → выбрал картинку» →
-//   карточки фраз → «помню / ещё не помню» → итог.
+//   карточки фраз → «соберите фразу» → разговор с выбором ответа → «помню / ещё не помню» → итог.
 // Все ключи localStorage начинаются с efs_, чтобы не мешать VocabMaster на том же сайте.
 
 const STORE_KEY = 'efs_state_v1';
@@ -14,7 +14,7 @@ const FONT_SIZES = [
 const DAY = 24 * 60 * 60 * 1000;
 // Повторение по коробкам: через сколько дней повторить слово из коробки 1, 2, 3…
 const BOX_DAYS = [1, 2, 4, 8, 16, 32];
-const REVIEW_MAX = 8;   // не больше стольких повторений перед уроком
+const REVIEW_MAX = 5;   // не больше стольких повторений перед уроком (чтобы занятие не растягивалось)
 
 // items: { <audioName>: { box, due } } — выученные слова и фразы
 function loadState() {
@@ -34,6 +34,18 @@ function applyFontSize() {
 
 function esc(s) {
     return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+// Картинки — рисунки Twemoji (CC BY 4.0) в assets/pics/<код эмодзи>.svg (скачивает tools\fetch_pics.py).
+// Если файла нет — показываем сам эмодзи.
+function twemojiName(e) {
+    const cps = [...e].map(c => c.codePointAt(0));
+    const zwj = cps.includes(0x200d);
+    return cps.filter(c => zwj || c !== 0xfe0f).map(c => c.toString(16)).join('-');
+}
+function pic(e, cls) {
+    if (!e) return '';
+    return `<img class="${cls || 'pic-img'}" src="assets/pics/${twemojiName(e)}.svg" alt="" aria-hidden="true"
+        onerror="this.replaceWith(Object.assign(document.createElement('span'), {className: this.className, textContent: '${e}'}))">`;
 }
 function shuffle(arr) {
     const a = arr.slice();
@@ -135,8 +147,24 @@ function showHome() {
         </section>
         <footer class="bottom">
             <button class="btn btn-quiet" data-act="font">Размер текста: ${esc((FONT_SIZES.find(f => f.id === state.fontSize) || FONT_SIZES[1]).label)}</button>
+            <p><button class="link" data-act="about">О приложении</button></p>
         </footer>
     `);
+}
+
+// Атрибуция обязательна (лицензии): не удалять строки про Twemoji и голос.
+function showAbout() {
+    render(`
+        <section class="card">
+            <h2>О приложении</h2>
+            <p>«Английский кому за 40» — английский в своём темпе: крупно, спокойно, с медленной озвучкой. Работает без интернета, регистрация не нужна.</p>
+            <p class="muted">Рисунки: <a href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener">Twemoji</a>
+                © Twitter, Inc. и другие авторы, лицензия <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>.</p>
+            <p class="muted">Голос озвучки: модель Piper en_US-ljspeech-high на основе записей LJ Speech (общественное достояние).</p>
+        </section>
+        <nav class="nav">
+            <button class="btn btn-next wide" data-act="home" data-focus>На главную</button>
+        </nav>`);
 }
 function plural(n, one, few, many) {
     const m10 = n % 10, m100 = n % 100;
@@ -155,6 +183,22 @@ function choiceStep(word, pool, review) {
 }
 function rememberStep(word, kind, review) {
     return { type: 'remember', word, kind, revealed: false, review };
+}
+// слова фразы для плиток: без знаков препинания, апостроф оставляем (can't)
+function tokens(text) {
+    return String(text).replace(/[.,!?]/g, '').split(/\s+/).filter(Boolean);
+}
+function tilesStep(phrase) {
+    const words = tokens(phrase.en);
+    let order = shuffle(words.map((w, i) => i));
+    // чтобы плитки не лежали сразу в правильном порядке
+    for (let n = 0; n < 5 && order.every((v, i) => v === i); n++) order = shuffle(order);
+    return { type: 'tiles', word: phrase, words, pool: order, placed: [], done: false, mistake: false };
+}
+// слово, где ошиблись в выборе картинки, — ещё раз в «помню / не помню» в этом же занятии
+function addWeakWord(word) {
+    if (steps.some(s => s.type === 'remember' && s.word === word)) return;
+    steps.splice(steps.length - 1, 0, rememberStep(word, 'word', false));
 }
 
 function reviewSteps() {
@@ -193,9 +237,18 @@ function startSession() {
         steps.push({ type: 'exercise-intro' });
         shuffle(lesson.words).forEach(w => steps.push(choiceStep(w, lesson.words, false)));
         (lesson.phrases || []).forEach(p => steps.push({ type: 'phrase', word: p }));
+        // «соберите фразу»: две самые длинные фразы (от трёх слов)
+        const tilePhrases = (lesson.phrases || []).filter(p => tokens(p.en).length >= 3)
+            .sort((a, b) => tokens(b.en).length - tokens(a.en).length).slice(0, 2);
+        tilePhrases.forEach(p => steps.push(tilesStep(p)));
+        const dlg = typeof DIALOGS !== 'undefined' && DIALOGS[lesson.id];
+        if (dlg) {
+            steps.push({ type: 'dialog-intro', dlg });
+            dlg.turns.forEach(t => steps.push({ type: 'dialog', dlg, turn: t, word: t, wrong: [], done: false, chosen: null }));
+        }
+        // «помню / не помню»: фразы урока; слова, где ошиблись в выборе картинки, добавляются по ходу (addWeakWord)
         steps.push({ type: 'remember-intro' });
-        lesson.words.concat(lesson.phrases || []).forEach(w =>
-            steps.push(rememberStep(w, lesson.words.includes(w) ? 'word' : 'phrase', false)));
+        (lesson.phrases || []).forEach(p => steps.push(rememberStep(p, 'phrase', false)));
         steps.push({ type: 'finish' });
     }
     stepIndex = 0;
@@ -265,7 +318,7 @@ function showStep(noSound) {
     if (step.type === 'word' || step.type === 'phrase') {
         const w = step.word;
         const head = step.type === 'word'
-            ? `<div class="pic" aria-hidden="true">${w.pic}</div>
+            ? `<div class="pic">${pic(w.pic)}</div>
                <p class="word-en" lang="en">${esc(w.en)}</p>
                <p class="word-say">${esc(w.ru_say)} <span class="tr">${esc(w.tr)}</span></p>`
             : `<p class="muted">Фраза</p>
@@ -290,7 +343,7 @@ function showStep(noSound) {
             const hint = !step.done && step.wrong.length >= 2 && o.en === step.word.en;
             return `<button class="btn option${isWrong ? ' wrong' : ''}${isRight ? ' right' : ''}${hint ? ' hint' : ''}"
                         data-act="choose" data-i="${i}" ${isWrong || step.done ? 'disabled' : ''}>
-                        <span class="opt-pic" aria-hidden="true">${o.pic}</span><span>${esc(o.ru)}</span></button>`;
+                        <span class="opt-pic">${pic(o.pic)}</span><span>${esc(o.ru)}</span></button>`;
         }).join('');
         let feedback = '';
         if (step.done) feedback = `<p class="feedback ok">Верно! <b lang="en">${esc(step.word.en)}</b> — ${esc(step.word.ru)} 👍</p>`;
@@ -306,10 +359,70 @@ function showStep(noSound) {
         if (!noSound) speak(step.word, false);
         return;
     }
+    if (step.type === 'tiles') {
+        const placed = step.placed.map((wi, pi) =>
+            `<button class="tile placed" data-act="unplace" data-i="${pi}" ${step.done ? 'disabled' : ''}>${esc(step.words[wi])}</button>`).join('');
+        const pool = step.pool.map(wi => step.placed.includes(wi) ? ''
+            : `<button class="tile" data-act="place" data-i="${wi}">${esc(step.words[wi])}</button>`).join('');
+        let feedback = '';
+        if (step.done) feedback = `<p class="feedback ok">Верно! <b lang="en">${esc(step.word.en)}</b> — ${esc(step.word.ru)} 👍</p>`;
+        else if (step.mistake) feedback = `<p class="feedback soft">Почти! Порядок немного другой. Нажмите на слово сверху, чтобы убрать его, или возьмите подсказку.</p>`;
+        render(`${progress}
+            <section class="card word-card">
+                <p class="big-text">Соберите фразу:<br><b>${esc(step.word.ru)}</b></p>
+                ${listenButtons()}
+                <div class="tiles-line" lang="en">${placed || '<span class="muted">нажимайте на слова внизу по порядку</span>'}</div>
+                <div class="tiles-pool" lang="en">${pool}</div>
+                ${!step.done ? '<button class="btn btn-quiet" data-act="tile-hint">💡 Подсказка</button>' : ''}
+                ${feedback}
+            </section>
+            ${navButtons(null, !step.done)}`);
+        return;
+    }
+    if (step.type === 'dialog-intro') {
+        const d = step.dlg;
+        render(`${progress}
+            <section class="card word-card">
+                <div class="pic">${pic(d.pic)}</div>
+                <h2>Небольшой разговор</h2>
+                <p class="big-text">${esc(d.scene)}</p>
+                <p>Послушайте, что вам говорят, и выберите ответ.</p>
+            </section>
+            ${navButtons('Начать →')}`);
+        return;
+    }
+    if (step.type === 'dialog') {
+        const d = step.dlg, t = step.turn;
+        const opts = t.answers.map((a, i) => {
+            const isWrong = step.wrong.includes(i);
+            const isChosen = step.done && step.chosen === i;
+            return `<button class="btn option answer-opt${isWrong ? ' wrong' : ''}${isChosen ? ' right' : ''}"
+                        data-act="answer" data-i="${i}" ${isWrong || step.done ? 'disabled' : ''}>
+                        <span><span class="ans-en" lang="en">${esc(a.en)}</span><span class="ans-ru">${esc(a.ru)}</span></span></button>`;
+        }).join('');
+        let feedback = '';
+        if (step.done) feedback = `<p class="feedback ok">Отлично, так и отвечают! 👍</p>`;
+        else if (step.wrong.length) feedback = `<p class="feedback soft">${esc(t.answers[step.wrong[step.wrong.length - 1]].hint || 'Почти! Попробуйте другой ответ.')}</p>`;
+        render(`${progress}
+            <section class="card">
+                <div class="bubble">
+                    <p class="who"><span class="avatar">${pic(d.pic)}</span> ${esc(d.who)}:</p>
+                    <p class="line-en" lang="en">${esc(t.en)}</p>
+                    <p class="line-ru">${esc(t.ru)}</p>
+                </div>
+                ${listenButtons(true)}
+                <p class="big-text center">Что ответить?</p>
+                <div class="options">${opts}</div>
+                ${feedback}
+            </section>
+            ${navButtons(null, !step.done)}`);
+        if (!noSound) speak(t, false);
+        return;
+    }
     if (step.type === 'remember') {
         const w = step.word;
         const back = step.revealed
-            ? `${w.pic ? `<div class="pic small" aria-hidden="true">${w.pic}</div>` : ''}
+            ? `${w.pic ? `<div class="pic small">${pic(w.pic)}</div>` : ''}
                <p class="word-ru big">${esc(w.ru)}</p>
                <div class="answer">
                    <button class="btn btn-yes" data-act="remember-yes" data-focus>✅ Помню</button>
@@ -332,7 +445,7 @@ function showStep(noSound) {
     const learned = learnedCount();
     render(`${progress}
         <section class="card finish">
-            <div class="pic" aria-hidden="true">🌟</div>
+            <div class="pic">${pic('🌟')}</div>
             <h2>Отлично!</h2>
             <p class="big-text">${lesson ? esc(lesson.skill) : 'Повторение закончено. Слова не забудутся.'}</p>
             <p>Вы знаете уже ${learned} ${plural(learned, 'слово и фразу', 'слова и фразы', 'слов и фраз')}.</p>
@@ -384,11 +497,42 @@ app.addEventListener('click', (e) => {
             showStep(true);
             speak(step.word, false);
         } else {
+            if (step.firstTry && !step.review) addWeakWord(step.word);
             step.firstTry = false;
             step.wrong.push(o.en);
             showStep(true);
             speak(step.word, false);
         }
+    }
+    else if (act === 'place' || act === 'tile-hint') {
+        if (act === 'place') step.placed.push(Number(btn.dataset.i));
+        else {
+            // подсказка: убираем неверный хвост и ставим следующее правильное слово
+            let ok = 0;
+            while (ok < step.placed.length && step.words[step.placed[ok]] === step.words[ok]) ok++;
+            step.placed = step.placed.slice(0, ok);
+            const nextWord = step.words[ok];
+            const wi = step.pool.find(i => !step.placed.includes(i) && step.words[i] === nextWord);
+            if (wi !== undefined) step.placed.push(wi);
+        }
+        step.mistake = false;
+        if (step.placed.length === step.words.length) {
+            const right = step.placed.every((wi, i) => step.words[wi] === step.words[i]);
+            if (right) { step.done = true; speak(step.word, false); }
+            else step.mistake = true;
+        }
+        showStep(true);
+    }
+    else if (act === 'unplace') {
+        step.placed.splice(Number(btn.dataset.i), 1);
+        step.mistake = false;
+        showStep(true);
+    }
+    else if (act === 'answer') {
+        const i = Number(btn.dataset.i);
+        const a = step.turn.answers[i];
+        if (a.ok) { step.done = true; step.chosen = i; showStep(true); speak(a, false); }
+        else { step.wrong.push(i); showStep(true); speak(step.turn, false); }
     }
     else if (act === 'reveal') { step.revealed = true; showStep(true); }
     else if (act === 'remember-yes' || act === 'remember-no') {
@@ -402,6 +546,8 @@ app.addEventListener('click', (e) => {
         next();
     }
     else if (act === 'finish') finishSession();
+    else if (act === 'about') showAbout();
+    else if (act === 'home') showHome();
     else if (act === 'font') {
         const i = FONT_SIZES.findIndex(f => f.id === state.fontSize);
         state.fontSize = FONT_SIZES[(i + 1) % FONT_SIZES.length].id;

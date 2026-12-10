@@ -1,4 +1,5 @@
-# Озвучка «Английский кому за 40»: берёт слова и фразы из lessons.js (поле en) и пишет audio/words/<имя>.mp3.
+# Озвучка «Английский кому за 40»: берёт слова, фразы и реплики диалогов из lessons.js и dialogs.js (поле en)
+# и пишет audio/words/<имя>.mp3.
 # Обработка — общая piper_common.py из D:\piper-work, но с более длинной паузой перед словом:
 # у VocabMaster 120 мс, и у коротких слов (tea) телефон и браузер всё равно съедают начало.
 # Запуск (из любой папки):
@@ -43,7 +44,7 @@ pc.finish = finish_with_fade
 app = pathlib.Path(__file__).resolve().parent.parent
 out = app / "audio" / "words"
 out.mkdir(parents=True, exist_ok=True)
-src = (app / "lessons.js").read_text(encoding="utf-8")
+src = (app / "lessons.js").read_text(encoding="utf-8") + (app / "dialogs.js").read_text(encoding="utf-8")
 # en: 'tea' или en: "I can't hear you."
 texts = [a or b for a, b in re.findall(r"""\ben:\s*(?:'([^']+)'|"([^"]+)")""", src)]
 # то же имя файла, что audioName() в lessons.js
