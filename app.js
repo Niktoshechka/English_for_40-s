@@ -181,8 +181,18 @@ function choiceStep(word, pool, review) {
     const others = shuffle(pool.filter(w => w.en !== word.en)).slice(0, 2);
     return { type: 'choice', word, options: shuffle([word, ...others]), wrong: [], done: false, firstTry: true, review };
 }
+// «Что запомнилось?» — английское слово или фраза и 3 перевода на выбор.
+// Верно с первого раза = «помню»; ошибка = «ещё не помню» (карточка вернётся в конце занятия).
 function rememberStep(word, kind, review) {
-    return { type: 'remember', word, kind, revealed: false, review };
+    // другие варианты — того же вида (слово / фраза): сначала из выученного и текущего урока
+    const lessonItems = session && session.lesson ? session.lesson.words.concat(session.lesson.phrases || []) : [];
+    const sameKind = c => c.kind === kind && c.item.ru !== word.ru;
+    let pool = Object.keys(CATALOG).map(k => CATALOG[k])
+        .filter(c => sameKind(c) && (state.items[audioName(c.item.en)] || lessonItems.includes(c.item)))
+        .map(c => c.item);
+    if (pool.length < 2) pool = Object.keys(CATALOG).map(k => CATALOG[k]).filter(sameKind).map(c => c.item);
+    const options = shuffle([word, ...shuffle(pool).slice(0, 2)]);
+    return { type: 'remember', word, kind, options, wrong: [], done: false, firstTry: true, review };
 }
 // слова фразы для плиток: без знаков препинания, апостроф оставляем (can't)
 function tokens(text) {
@@ -309,8 +319,8 @@ function showStep(noSound) {
         render(`${progress}
             <section class="card">
                 <h2>Что запомнилось?</h2>
-                <p class="big-text">Посмотрите на слово и вспомните перевод. Потом нажмите «Показать перевод».</p>
-                <p>Отвечайте честно: что не запомнилось, приложение покажет ещё раз.</p>
+                <p class="big-text">Прочитайте или послушайте и выберите правильный перевод.</p>
+                <p>Если ошибётесь — не страшно: это слово приложение покажет ещё раз.</p>
             </section>
             ${navButtons('Начать →')}`);
         return;
@@ -421,22 +431,28 @@ function showStep(noSound) {
     }
     if (step.type === 'remember') {
         const w = step.word;
-        const back = step.revealed
-            ? `${w.pic ? `<div class="pic small">${pic(w.pic)}</div>` : ''}
-               <p class="word-ru big">${esc(w.ru)}</p>
-               <div class="answer">
-                   <button class="btn btn-yes" data-act="remember-yes" data-focus>✅ Помню</button>
-                   <button class="btn btn-no" data-act="remember-no">🔁 Ещё не помню</button>
-               </div>`
-            : `<button class="btn btn-next wide reveal" data-act="reveal" data-focus>Показать перевод</button>`;
+        const opts = step.options.map((o, i) => {
+            const isWrong = step.wrong.includes(i);
+            const isRight = step.done && o === w;
+            const hint = !step.done && step.wrong.length >= 2 && o === w;
+            return `<button class="btn option${isWrong ? ' wrong' : ''}${isRight ? ' right' : ''}${hint ? ' hint' : ''}"
+                        data-act="translate" data-i="${i}" ${isWrong || step.done ? 'disabled' : ''}><span>${esc(o.ru)}</span></button>`;
+        }).join('');
+        let feedback = '';
+        if (step.done) feedback = step.firstTry
+            ? `<p class="feedback ok">Верно! Вы это помните 👍</p>`
+            : `<p class="feedback ok">Верно! Это мы повторим ещё раз в конце.</p>`;
+        else if (step.wrong.length) feedback = `<p class="feedback soft">${step.wrong.length >= 2 ? 'Правильный ответ подсвечен.' : 'Почти! Послушайте ещё раз и попробуйте другой вариант.'}</p>`;
         render(`${progress}
             <section class="card word-card">
                 <p class="${step.kind === 'word' ? 'word-en' : 'phrase-en'}" lang="en">${esc(w.en)}</p>
                 <p class="word-say">${esc(w.ru_say)}</p>
                 ${listenButtons()}
-                ${back}
+                <p class="big-text">Как это перевести?</p>
+                <div class="options">${opts}</div>
+                ${feedback}
             </section>
-            ${navButtons(null, true)}`);
+            ${navButtons(null, !step.done)}`);
         if (!noSound) speak(w, false);
         return;
     }
@@ -534,16 +550,20 @@ app.addEventListener('click', (e) => {
         if (a.ok) { step.done = true; step.chosen = i; showStep(true); speak(a, false); }
         else { step.wrong.push(i); showStep(true); speak(step.turn, false); }
     }
-    else if (act === 'reveal') { step.revealed = true; showStep(true); }
-    else if (act === 'remember-yes' || act === 'remember-no') {
-        const ok = act === 'remember-yes';
-        // повторное нажатие после «Назад» не считаем второй раз
-        if (!step.answered) {
-            step.answered = true;
-            if (step.review && !step.again) grade(step.word, ok);
-            if (!ok) requeue(step);
+    else if (act === 'translate') {
+        const i = Number(btn.dataset.i);
+        if (step.options[i] === step.word) {
+            step.done = true;
+            if (step.review && !step.again) grade(step.word, step.firstTry);
+            if (!step.firstTry) requeue(step);
+            showStep(true);
+            speak(step.word, false);
+        } else {
+            step.firstTry = false;
+            step.wrong.push(i);
+            showStep(true);
+            speak(step.word, false);
         }
-        next();
     }
     else if (act === 'finish') finishSession();
     else if (act === 'about') showAbout();

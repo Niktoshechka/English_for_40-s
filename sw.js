@@ -5,7 +5,7 @@
 // Новый файл (скрипт, картинку) добавляйте в FILES; записи слов и фраз берутся из lessons.js сами.
 // Имена кэшей начинаются с «efs-»: удаляем только свои старые кэши, чужие (VocabMaster на том же сайте) не трогаем.
 const CACHE_PREFIX = 'efs-';
-const CACHE_VERSION = CACHE_PREFIX + '7';
+const CACHE_VERSION = CACHE_PREFIX + '8';
 
 // записи и рисунки берём из уроков и диалогов — список не нужно вести руками
 importScripts('lessons.js', 'dialogs.js');
