@@ -5,7 +5,7 @@
 // Новый файл (скрипт, картинку) добавляйте в FILES; записи слов и фраз берутся из lessons.js сами.
 // Имена кэшей начинаются с «efs-»: удаляем только свои старые кэши, чужие (VocabMaster на том же сайте) не трогаем.
 const CACHE_PREFIX = 'efs-';
-const CACHE_VERSION = CACHE_PREFIX + '6';
+const CACHE_VERSION = CACHE_PREFIX + '7';
 
 // записи и рисунки берём из уроков и диалогов — список не нужно вести руками
 importScripts('lessons.js', 'dialogs.js');
@@ -43,12 +43,13 @@ const FILES = [
     './icons/apple-touch-icon.png'
 ].concat(MEDIA);
 
+function precache() {
+    return caches.open(CACHE_VERSION)
+        .then(cache => cache.addAll(FILES.map(url => new Request(url, { cache: 'reload' }))));
+}
+
 self.addEventListener('install', (event) => {
-    event.waitUntil(
-        caches.open(CACHE_VERSION)
-            .then(cache => cache.addAll(FILES.map(url => new Request(url, { cache: 'reload' }))))
-            .then(() => self.skipWaiting())
-    );
+    event.waitUntil(precache().then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -67,6 +68,12 @@ self.addEventListener('fetch', (event) => {
     if (req.method !== 'GET') return;
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
+
+    // Кэш могло удалить другое приложение на том же сайте (sw.js VocabMaster удаляет все чужие кэши):
+    // при открытии приложения проверяем и, если кэша нет, скачиваем всё заново в фоне.
+    if (req.mode === 'navigate') {
+        event.waitUntil(caches.has(CACHE_VERSION).then(has => has || precache()).catch(() => {}));
+    }
 
     event.respondWith(
         caches.match(req, { ignoreSearch: true }).then(cached => {
