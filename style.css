@@ -1,0 +1,89 @@
+/* style.css — крупно, контрастно, спокойно.
+   Размер всего интерфейса задаётся размером шрифта <html> (app.js, кнопка «Размер текста»), всё остальное в rem. */
+:root {
+    --bg: #fffaf0;
+    --card: #ffffff;
+    --text: #1a1a1a;
+    --muted: #4a4a4a;
+    --main: #1f5f3a;      /* тёмно-зелёный: контраст с белым текстом больше 7:1 */
+    --main-hover: #174a2d;
+    --listen: #1d4e89;
+    --border: #d8d0bf;
+    --focus: #f0a500;
+}
+* { box-sizing: border-box; }
+html { font-size: 26px; -webkit-text-size-adjust: 100%; }
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 1rem;
+    line-height: 1.45;
+}
+#app {
+    max-width: 640px;
+    min-height: 100vh;
+    margin: 0 auto;
+    padding: 1rem 0.8rem 2rem;
+    display: flex;
+    flex-direction: column;
+}
+h1 { font-size: 1.6rem; line-height: 1.2; margin: 0.5rem 0 1rem; text-align: center; }
+h2 { font-size: 1.4rem; margin: 0 0 0.6rem; }
+p { margin: 0 0 0.8rem; }
+.big-text { font-size: 1.15rem; }
+.muted { color: var(--muted); font-size: 0.85rem; }
+
+/* кнопки: большие, с подписью словами, минимум 64 px по высоте */
+.btn {
+    font: inherit;
+    font-weight: 600;
+    border: 3px solid transparent;
+    border-radius: 18px;
+    padding: 0.6rem 1rem;
+    min-height: 64px;
+    cursor: pointer;
+    color: #fff;
+    background: var(--main);
+}
+.btn:hover { background: var(--main-hover); }
+.btn:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; }
+.btn:active { transform: translateY(1px); }
+
+.home { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; gap: 0.6rem; }
+.btn-main { font-size: 1.5rem; width: 100%; min-height: 120px; border-radius: 26px; box-shadow: 0 6px 0 #0f3320; }
+.btn-main:active { transform: translateY(4px); box-shadow: 0 2px 0 #0f3320; }
+.bottom { text-align: center; margin-top: 1rem; }
+.btn-quiet { background: transparent; color: var(--text); border-color: var(--border); font-weight: 500; font-size: 0.85rem; }
+.btn-quiet:hover { background: #f3ecdc; }
+
+.progress { color: var(--muted); font-size: 0.85rem; text-align: center; }
+.card {
+    background: var(--card);
+    border: 2px solid var(--border);
+    border-radius: 22px;
+    padding: 1rem;
+    flex: 1;
+}
+.word-card, .finish { text-align: center; }
+.pic { font-size: 4rem; line-height: 1.1; margin-bottom: 0.3rem; }
+.word-en { font-size: 2.2rem; font-weight: 700; margin: 0; }
+.word-say { font-size: 1.3rem; margin: 0.2rem 0; }
+.word-say .tr { color: var(--muted); font-size: 0.9rem; white-space: nowrap; }
+.word-ru { font-size: 1.2rem; color: var(--muted); }
+.listen { display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap; margin: 0.6rem 0; }
+.btn-listen { background: var(--listen); flex: 1 1 8rem; }
+.btn-listen:hover { background: #163d6c; }
+.btn-listen.slow { background: #fff; color: var(--listen); border-color: var(--listen); }
+.btn-listen.slow:hover { background: #eef3fa; }
+
+.nav { display: flex; gap: 0.5rem; margin-top: 1rem; }
+.btn-back { background: #fff; color: var(--text); border-color: var(--border); flex: 1; }
+.btn-back:hover { background: #f3ecdc; }
+.btn-next { flex: 2; }
+.btn-next.wide { flex: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+    .btn, .btn-main { transition: none; transform: none !important; }
+}
