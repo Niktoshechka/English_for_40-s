@@ -79,6 +79,33 @@ p { margin: 0 0 0.8rem; }
 .btn-listen.slow { background: #fff; color: var(--listen); border-color: var(--listen); }
 .btn-listen.slow:hover { background: #eef3fa; }
 
+/* «услышал → выбрал»: варианты столбиком, во всю ширину — по ним легко попасть пальцем */
+.options { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.6rem 0; }
+.btn.option {
+    display: flex; align-items: center; gap: 0.7rem;
+    background: #fff; color: var(--text); border-color: var(--border);
+    text-align: left; font-size: 1.1rem; min-height: 80px;
+}
+.btn.option:hover { background: #f6f1e5; }
+.opt-pic { font-size: 2.2rem; line-height: 1; }
+.btn.option.wrong { opacity: 0.45; cursor: default; }
+.btn.option.right { background: #e3f3e8; border-color: var(--main); }
+.btn.option.hint { border-color: var(--main); border-style: dashed; }
+.btn.option:disabled:hover { background: inherit; }
+.btn.option.right:disabled:hover { background: #e3f3e8; }
+.feedback { font-size: 1.1rem; padding: 0.5rem 0.8rem; border-radius: 14px; margin: 0.5rem 0 0; }
+.feedback.ok { background: #e3f3e8; color: #123d24; }
+.feedback.soft { background: #fff4d6; color: #4a3600; }
+
+/* «помню / ещё не помню» */
+.pic.small { font-size: 2.6rem; margin-top: 0.4rem; }
+.word-ru.big { font-size: 1.4rem; color: var(--text); font-weight: 600; }
+.reveal { width: 100%; margin-top: 0.4rem; }
+.answer { display: flex; flex-direction: column; gap: 0.5rem; }
+.btn-yes { background: var(--main); }
+.btn-no { background: #fff; color: var(--text); border-color: var(--border); }
+.btn-no:hover { background: #f3ecdc; }
+
 .nav { display: flex; gap: 0.5rem; margin-top: 1rem; }
 .btn-back { background: #fff; color: var(--text); border-color: var(--border); flex: 1; }
 .btn-back:hover { background: #f3ecdc; }
