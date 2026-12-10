@@ -2,10 +2,14 @@
 //
 // ВАЖНО: при каждом изменении файлов приложения увеличивайте номер в CACHE_VERSION,
 // иначе у пользователей останется старая версия из кэша.
-// Новый файл (скрипт, запись, картинку) добавляйте в FILES.
+// Новый файл (скрипт, картинку) добавляйте в FILES; записи слов и фраз берутся из lessons.js сами.
 // Имена кэшей начинаются с «efs-»: удаляем только свои старые кэши, чужие (VocabMaster на том же сайте) не трогаем.
 const CACHE_PREFIX = 'efs-';
-const CACHE_VERSION = CACHE_PREFIX + '3';
+const CACHE_VERSION = CACHE_PREFIX + '4';
+
+importScripts('lessons.js');
+const AUDIO_FILES = [];
+LESSONS.forEach(l => [...l.words, ...(l.phrases || [])].forEach(w => AUDIO_FILES.push('./audio/words/' + audioName(w.en) + '.mp3')));
 
 const FILES = [
     './',
@@ -14,13 +18,8 @@ const FILES = [
     './lessons.js',
     './app.js',
     './manifest.json',
-    './icons/icon.svg',
-    './audio/words/tea.mp3',
-    './audio/words/coffee.mp3',
-    './audio/words/water.mp3',
-    './audio/words/milk.mp3',
-    './audio/words/sugar.mp3'
-];
+    './icons/icon.svg'
+].concat(AUDIO_FILES);
 
 self.addEventListener('install', (event) => {
     event.waitUntil(

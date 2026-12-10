@@ -6,7 +6,7 @@
 
 ## Файлы
 - `index.html`, `style.css`, `app.js` — оболочка и экраны.
-- `lessons.js` — программа уроков (контент пишем сами).
+- `lessons.js` — программа уроков: 12 уроков по 5 слов и 3 фразы (контент пишем сами). Обзор для чтения — `PROGRAM.md`, пересобрать: `node tools\program_md.js`. Открыть сразу нужный урок: `index.html?lesson=5`.
 - `audio/words/*.mp3` — записи Piper (голос en_US-ljspeech-high, общественное достояние). Новые слова озвучивает `tools\gen_words.py` (берёт их из `lessons.js`; обработка `D:\piper-work\piper_common.py`, но пауза перед словом 350 мс вместо 120, иначе начало коротких слов съедается):
   `D:\piper-work\venv\Scripts\python D:\english-for-seniors\tools\gen_words.py` (`--all` — перезаписать все). После переозвучки поднять `AUDIO_V` в `app.js` и `CACHE_VERSION` в `sw.js`.
 - `sw.js` — офлайн-режим. **При каждом изменении файлов поднимать `CACHE_VERSION`**, новые файлы добавлять в `FILES`.

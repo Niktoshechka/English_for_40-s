@@ -1,4 +1,4 @@
-# Озвучка слов «Английский кому за 40»: берёт слова из lessons.js (поля en и audio) и пишет audio/words/<audio>.mp3.
+# Озвучка «Английский кому за 40»: берёт слова и фразы из lessons.js (поле en) и пишет audio/words/<имя>.mp3.
 # Обработка — общая piper_common.py из D:\piper-work, но с более длинной паузой перед словом:
 # у VocabMaster 120 мс, и у коротких слов (tea) телефон и браузер всё равно съедают начало.
 # Запуск (из любой папки):
@@ -44,8 +44,19 @@ app = pathlib.Path(__file__).resolve().parent.parent
 out = app / "audio" / "words"
 out.mkdir(parents=True, exist_ok=True)
 src = (app / "lessons.js").read_text(encoding="utf-8")
-words = re.findall(r"en:\s*'([^']+)'.*?audio:\s*'([^']+)'", src)
+# en: 'tea' или en: "I can't hear you."
+texts = [a or b for a, b in re.findall(r"""\ben:\s*(?:'([^']+)'|"([^"]+)")""", src)]
+# то же имя файла, что audioName() в lessons.js
+name_of = lambda t: re.sub(r"[^a-z0-9]+", "_", t.lower().replace("'", "")).strip("_")
+words = list(dict.fromkeys((t, name_of(t)) for t in texts))
 redo = "--all" in sys.argv
+
+# лишние записи (слово убрали из уроков) удаляем
+wanted = {n for _, n in words}
+for f in out.glob("*.mp3"):
+    if f.stem not in wanted:
+        f.unlink()
+        print("удалено:", f.name)
 
 voice = PiperVoice.load(r"D:\piper-work\voices\en_US-ljspeech-high.onnx")
 for text, name in words:
@@ -55,4 +66,4 @@ for text, name in words:
     rate, pcm = pc.synth_pcm(voice, speak_text(text), length_scale=length_for(text))
     f.write_bytes(pc.to_mp3(rate, pcm, 48))
     print(f"{name}: {len(pcm) / rate:.2f} с", flush=True)
-print("готово:", len(words), "слов в уроках")
+print("готово:", len(words), "слов и фраз в уроках")

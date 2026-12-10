@@ -29,7 +29,7 @@ function esc(s) {
 }
 
 // ---------- озвучка ----------
-// Записи Piper: audio/words/<имя>.mp3. Если записи нет или она не играет — голос устройства.
+// Записи Piper: audio/words/<audioName(en)>.mp3 (слова и фразы). Если записи нет или она не играет — голос устройства.
 // Медленно — та же запись, скорость 0.7 с сохранением высоты голоса.
 // AUDIO_V — версия записей: после переозвучки (tools\gen_words.py) поднять, чтобы браузер не взял старый файл
 const AUDIO_V = '?v=3';
@@ -37,8 +37,7 @@ let currentAudio = null;
 function speak(word, slow) {
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     if (currentAudio) { currentAudio.pause(); currentAudio = null; }
-    if (!word.audio) return deviceSpeak(word.en, slow);
-    const a = new Audio('audio/words/' + word.audio + '.mp3' + AUDIO_V);
+    const a = new Audio('audio/words/' + audioName(word.en) + '.mp3' + AUDIO_V);
     a.preservesPitch = true;
     a.playbackRate = slow ? 0.7 : 1;
     currentAudio = a;
@@ -85,12 +84,13 @@ function showHome() {
     `);
 }
 
-// Урок — список шагов: вступление, по карточке на слово, итог.
+// Урок — список шагов: вступление, по карточке на слово, по карточке на фразу, итог.
 let lessonSteps = [], stepIndex = 0;
 function startLesson() {
     const lesson = currentLesson();
     lessonSteps = [{ type: 'intro' }]
         .concat(lesson.words.map(w => ({ type: 'word', word: w })))
+        .concat((lesson.phrases || []).map(p => ({ type: 'phrase', word: p })))
         .concat([{ type: 'finish' }]);
     stepIndex = 0;
     showStep();
@@ -137,6 +137,24 @@ function showStep() {
         speak(w, false);
         return;
     }
+    if (step.type === 'phrase') {
+        const p = step.word;
+        render(`${progress}
+            <section class="card word-card">
+                <p class="muted">Фраза</p>
+                <p class="phrase-en" lang="en">${esc(p.en)}</p>
+                <p class="word-say">${esc(p.ru_say)}</p>
+                <p class="word-ru">${esc(p.ru)}</p>
+                <div class="listen">
+                    <button class="btn btn-listen" data-act="listen">🔊 Послушать</button>
+                    <button class="btn btn-listen slow" data-act="slow">🐢 Медленно</button>
+                </div>
+                <p class="muted">Скажите фразу вслух вместе с голосом.</p>
+            </section>
+            ${navButtons()}`);
+        speak(p, false);
+        return;
+    }
     // итог
     render(`${progress}
         <section class="card finish">
@@ -177,6 +195,10 @@ app.addEventListener('click', (e) => {
         showHome();
     }
 });
+
+// Для проверки контента: index.html?lesson=5 открывает сразу пятый урок (прогресс не трогает)
+const askedLesson = Number(new URLSearchParams(location.search).get('lesson'));
+if (askedLesson >= 1 && askedLesson <= LESSONS.length) state.lessonIndex = askedLesson - 1;
 
 applyFontSize();
 showHome();
