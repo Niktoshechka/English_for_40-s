@@ -1,0 +1,47 @@
+﻿{
+    "is_this_shop_open":  [
+                              "Is this shopp open?",
+                              "Is this shop open?",
+                              "Is this shop, open?"
+                          ],
+    "bag":  [
+                "bag",
+                "bagg",
+                "baag",
+                "a bag"
+            ],
+    "medicine":  [
+                     "medisin",
+                     "meddisin",
+                     "medsin",
+                     "medicine"
+                 ],
+    "ticket":  [
+                   "tickit",
+                   "tikket",
+                   "ticket"
+               ],
+    "water":  [
+                  "wawter",
+                  "waughter",
+                  "wodder",
+                  "water"
+              ],
+    "grandson":  [
+                     "grandsun",
+                     "grand sun",
+                     "grandsen",
+                     "grandson"
+                 ],
+    "room":  [
+                 "rume",
+                 "ruum",
+                 "roome",
+                 "room"
+             ],
+    "tea":  [
+                "tee",
+                "tea",
+                "T"
+            ]
+}
